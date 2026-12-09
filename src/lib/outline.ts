@@ -346,6 +346,11 @@ function parseMarkdownFormat(raw: string): OutlinePage[] {
 }
 
 /** 用户用「第1页：」/「第一页」/「Page 1:」等标记时，页数与边界以大纲为准 */
+/** 多页设计稿（按 排版指令 分页），用于 UI 关闭 autoSplit */
+export function hasLayoutDirectiveBrief(raw: string): boolean {
+  return countLayoutDirectiveMarkers(raw) >= 2;
+}
+
 export function hasExplicitPageMarkers(raw: string): boolean {
   const text = normalizeOutlineInput(raw);
   return (
@@ -415,7 +420,7 @@ function looksLikeSingleSlideBrief(raw: string): boolean {
 /** 设计 brief：每页以行首「排版指令」结尾（蒙牛类两页稿） */
 export function countLayoutDirectiveMarkers(raw: string): number {
   const text = normalizeOutlineInput(raw);
-  return (text.match(/^排版指令/img) || []).length;
+  return (text.match(/^\s*排版指令/img) || []).length;
 }
 
 function titleFromLayoutBriefBlock(block: string): string {
@@ -440,19 +445,19 @@ function parseLayoutDirectiveSlides(raw: string): OutlinePage[] | null {
   const text = normalizeOutlineInput(raw);
   if (hasExplicitPageMarkers(text) || hasMarkdownHeaders(text)) return null;
 
-  const matches = [...text.matchAll(/^排版指令[^\n]*/gim)];
+  const matches = [...text.matchAll(/^\s*排版指令[^\n]*/gim)];
   if (matches.length < 2) return null;
 
   const n = matches.length;
   const copies: string[] = [text.slice(0, matches[0].index!).trim()];
   for (let i = 1; i < n; i++) {
     let seg = text.slice(matches[i - 1].index!, matches[i].index!).trim();
-    seg = seg.replace(/^排版指令[^\n]*\n?/i, "").trim();
+    seg = seg.replace(/^\s*排版指令[^\n]*\n?/i, "").trim();
     copies.push(seg);
   }
 
   return copies.map((copy, i) => {
-    const layoutLine = matches[i][0].replace(/^排版指令\s*/i, "").trim();
+    const layoutLine = matches[i][0].replace(/^\s*排版指令\s*/i, "").trim();
     const title = titleFromLayoutBriefBlock(copy);
     return {
       pageType: detectPageType(title),

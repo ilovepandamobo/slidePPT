@@ -24,6 +24,7 @@ import {
   parseOutline,
   inferPresentationTitle,
   hasExplicitPageMarkers,
+  hasLayoutDirectiveBrief,
   countExplicitPageMarkers,
 } from "@/lib/outline";
 import {
@@ -124,7 +125,8 @@ function CreateWizard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outline: raw,
-          autoSplit: !hasExplicitPageMarkers(raw),
+          autoSplit:
+            !hasExplicitPageMarkers(raw) && !hasLayoutDirectiveBrief(raw),
           /** 仅「用 AI 重新识别」为 true；勿与 useAiFirst 混用，否则会强制 LLM 并在超时后 0 页 */
           forceNormalize: forceNormalize,
         }),
