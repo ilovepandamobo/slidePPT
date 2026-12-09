@@ -417,6 +417,71 @@ function looksLikeSingleSlideBrief(raw: string): boolean {
   return false;
 }
 
+const TRAILING_LAYOUT_HEAD_RE =
+  /^\s*(?:排版设计|排版指令|排版|视觉风格|配图指引)(?:\s*[:：]|\s|\u3000|$)/u;
+
+/** 文末单独一块「排版…」→ 归入 notes，不单独成页 */
+function splitTrailingLayoutSection(text: string): {
+  copy: string;
+  layout: string | null;
+} {
+  const parts = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return { copy: text, layout: null };
+  const last = parts[parts.length - 1]!;
+  if (!TRAILING_LAYOUT_HEAD_RE.test(last)) return { copy: text, layout: null };
+  if (/^排版指令/.test(last.trim())) return { copy: text, layout: null };
+  return {
+    copy: parts.slice(0, -1).join("\n\n").trim(),
+    layout: last,
+  };
+}
+
+function buildSinglePlainPage(copy: string, layout: string | null): OutlinePage {
+  const title = inferShortTitle(copy);
+  const layoutBody = layout
+    ? layout.replace(
+        /^\s*(?:排版设计|排版|视觉风格|配图指引)\s*[:：]?\s*/iu,
+        ""
+      )
+    : "";
+  return {
+    pageType: detectPageType(title),
+    title,
+    content: normalizeBullets(copy),
+    notes: layoutBody
+      ? `排版设计：\n${normalizeBullets(layoutBody)}`
+      : undefined,
+  };
+}
+
+function parsePlainTextSlides(text: string): OutlinePage[] {
+  const multi = parseLayoutDirectiveSlides(text);
+  if (multi && multi.length >= 2) return multi;
+
+  const { copy, layout } = splitTrailingLayoutSection(text);
+  if (layout) {
+    return [buildSinglePlainPage(copy, layout)];
+  }
+
+  if (looksLikeSingleSlideBrief(text)) {
+    return [parseSingleSlideBrief(text)];
+  }
+
+  return [buildSinglePlainPage(text, null)];
+}
+
+/** 仅顶层一个 # 文档名，不含 ## / ### 页标题 */
+function isDocumentTitleOnlyMarkdown(raw: string): boolean {
+  const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+  const headers = lines.filter((l) => /^#+\s+/.test(l));
+  if (headers.length !== 1) return false;
+  return /^#\s+\S/.test(headers[0]!) && !/^##/.test(headers[0]!);
+}
+
+function stripLeadingDocumentTitle(raw: string): string {
+  return raw.replace(/^#\s+[^\n]+\n+/, "").trim();
+}
+
 /** 设计 brief：每页以行首「排版指令」结尾（蒙牛类两页稿） */
 export function countLayoutDirectiveMarkers(raw: string): number {
   const text = normalizeOutlineInput(raw);
@@ -542,23 +607,21 @@ function parseFreeformText(raw: string): OutlinePage[] {
 }
 
 export function parseOutline(raw: string): OutlinePage[] {
-  const trimmed = normalizeOutlineInput(raw);
+  let trimmed = normalizeOutlineInput(raw);
   if (!trimmed) return [];
+
+  if (isDocumentTitleOnlyMarkdown(trimmed)) {
+    trimmed = stripLeadingDocumentTitle(trimmed);
+  }
 
   const chinese = parseChinesePageFormat(trimmed);
   if (chinese && chinese.length > 0) return chinese;
 
   if (!hasExplicitPageMarkers(trimmed)) {
-    const layoutSlides = parseLayoutDirectiveSlides(trimmed);
-    if (layoutSlides && layoutSlides.length >= 2) {
-      return layoutSlides;
-    }
+    const multi = parseLayoutDirectiveSlides(trimmed);
+    if (multi && multi.length >= 2) return multi;
     if (!hasMarkdownHeaders(trimmed)) {
-      if (looksLikeSingleSlideBrief(trimmed)) {
-        return [parseSingleSlideBrief(trimmed)];
-      }
-      const freeform = parseFreeformText(trimmed);
-      if (freeform.length > 0) return freeform;
+      return parsePlainTextSlides(trimmed);
     }
   }
 

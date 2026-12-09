@@ -216,6 +216,23 @@ describe("parseOutline chinese ordinal pages", () => {
   });
 });
 
+describe("parseOutline plain brief default", () => {
+  it("对比表单页：文末「排版」进 notes，不拆成两页", () => {
+    const raw = readFileSync(
+      new URL(
+        "./outline/fixtures/whatsapp-compare-single-slide.txt",
+        import.meta.url
+      ),
+      "utf8"
+    );
+    const pages = parseOutline(raw);
+    assert.equal(pages.length, 1);
+    assert.ok(pages[0].content.includes("对比维度"));
+    assert.ok(pages[0].notes?.includes("排版设计"));
+    assert.ok(pages[0].notes?.includes("三列表格居中"));
+  });
+});
+
 describe("parseOutline layout directive brief (排版指令)", () => {
   it("蒙牛两页稿按两段排版指令分页，不按空行拆成多页", () => {
     const raw = readFileSync(
