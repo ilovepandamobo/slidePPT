@@ -216,6 +216,22 @@ describe("parseOutline chinese ordinal pages", () => {
   });
 });
 
+describe("parseOutline layout directive brief (排版指令)", () => {
+  it("蒙牛两页稿按两段排版指令分页，不按空行拆成多页", () => {
+    const raw = readFileSync(
+      new URL("./outline/fixtures/mengniu-two-slide-brief.txt", import.meta.url),
+      "utf8"
+    );
+    const pages = parseOutline(raw);
+    assert.equal(pages.length, 2);
+    assert.ok(pages[0].content.includes("公域运营获取互动"));
+    assert.ok(pages[0].notes?.includes("排版设计"));
+    assert.ok(pages[1].content.includes("拓展能力"));
+    assert.ok(pages[1].content.includes("PandaMobo"));
+    assert.equal(hasExplicitPageMarkers(raw), false);
+  });
+});
+
 describe("parseOutline freeform", () => {
   it("keeps full paragraph when pasted without 第N页 markers", () => {
     const pages = parseOutline(TABOOLA_PARA);

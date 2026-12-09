@@ -412,6 +412,59 @@ function looksLikeSingleSlideBrief(raw: string): boolean {
   return false;
 }
 
+/** 设计 brief：每页以行首「排版指令」结尾（蒙牛类两页稿） */
+export function countLayoutDirectiveMarkers(raw: string): number {
+  const text = normalizeOutlineInput(raw);
+  return (text.match(/^排版指令/img) || []).length;
+}
+
+function titleFromLayoutBriefBlock(block: string): string {
+  const lines = block
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (lines[i] === "副标题" || lines[i] === "副标题原文") {
+      const next = lines[i + 1];
+      if (next && next.length <= 80) return next;
+    }
+  }
+  const banner = lines.find((l) => /^右侧通栏标题\s+/.test(l));
+  if (banner) {
+    return banner.replace(/^右侧通栏标题\s+/, "").trim().slice(0, 64);
+  }
+  return inferShortTitle(block) || "单页内容";
+}
+
+function parseLayoutDirectiveSlides(raw: string): OutlinePage[] | null {
+  const text = normalizeOutlineInput(raw);
+  if (hasExplicitPageMarkers(text) || hasMarkdownHeaders(text)) return null;
+
+  const matches = [...text.matchAll(/^排版指令[^\n]*/gim)];
+  if (matches.length < 2) return null;
+
+  const n = matches.length;
+  const copies: string[] = [text.slice(0, matches[0].index!).trim()];
+  for (let i = 1; i < n; i++) {
+    let seg = text.slice(matches[i - 1].index!, matches[i].index!).trim();
+    seg = seg.replace(/^排版指令[^\n]*\n?/i, "").trim();
+    copies.push(seg);
+  }
+
+  return copies.map((copy, i) => {
+    const layoutLine = matches[i][0].replace(/^排版指令\s*/i, "").trim();
+    const title = titleFromLayoutBriefBlock(copy);
+    return {
+      pageType: detectPageType(title),
+      title,
+      content: normalizeBullets(copy),
+      notes: layoutLine
+        ? `排版设计：\n${normalizeBullets(layoutLine)}`
+        : undefined,
+    };
+  });
+}
+
 function stripOnePageHint(text: string): string {
   return text.replace(/\s*以上内容就\s*1\s*页\s*ppt\s*$/i, "").trim();
 }
@@ -491,6 +544,10 @@ export function parseOutline(raw: string): OutlinePage[] {
   if (chinese && chinese.length > 0) return chinese;
 
   if (!hasExplicitPageMarkers(trimmed) && !hasMarkdownHeaders(trimmed)) {
+    const layoutSlides = parseLayoutDirectiveSlides(trimmed);
+    if (layoutSlides && layoutSlides.length >= 2) {
+      return layoutSlides;
+    }
     if (looksLikeSingleSlideBrief(trimmed)) {
       return [parseSingleSlideBrief(trimmed)];
     }

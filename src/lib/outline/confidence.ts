@@ -2,6 +2,7 @@ import { hasStructuredSlideMarkers } from "@/lib/slide-content";
 import {
   hasExplicitPageMarkers,
   countExplicitPageMarkers,
+  countLayoutDirectiveMarkers,
   normalizeOutlineInput,
 } from "@/lib/outline";
 import type { OutlinePage } from "@/types";
@@ -81,6 +82,11 @@ export function scoreOutlineConfidence(
     score += 0.1;
   }
 
+  const layoutDirs = countLayoutDirectiveMarkers(raw);
+  if (layoutDirs >= 2 && layoutDirs === pages.length) {
+    score += 0.35;
+  }
+
   return { score: clamp(score, 0, 1), reasons };
 }
 
@@ -94,6 +100,8 @@ export function isSuspiciousRuleSplit(
   const text = normalizeOutlineInput(raw);
   const explicit = countExplicitPageMarkers(text);
   if (explicit >= 2 && explicit === pages.length) return false;
+  const layoutDirs = countLayoutDirectiveMarkers(text);
+  if (layoutDirs >= 2 && layoutDirs === pages.length) return false;
   const mdHeaders = (text.match(/(?:^|\n)\s*#{1,3}\s+/gm) || []).length;
   const pipeRows = (text.match(/(?:^|\n)\s*\|[^|\n]+\|/gm) || []).length;
   const numberedPipe = (text.match(/(?:^|\n)\s*\d{1,2}\s+\S.{0,24}\s*\|/gm) || [])
@@ -129,6 +137,9 @@ export function shouldUseLlmNormalize(
     }
     if (expected > 0 && expected !== pages.length) return true;
   }
+
+  const layoutDirs = countLayoutDirectiveMarkers(raw);
+  if (layoutDirs >= 2 && layoutDirs === pages.length) return false;
 
   if (isSuspiciousRuleSplit(raw, pages, confidence.reasons)) return true;
   if (confidence.score < minConfidence) return true;
