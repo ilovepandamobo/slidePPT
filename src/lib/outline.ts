@@ -443,7 +443,7 @@ function titleFromLayoutBriefBlock(block: string): string {
 
 function parseLayoutDirectiveSlides(raw: string): OutlinePage[] | null {
   const text = normalizeOutlineInput(raw);
-  if (hasExplicitPageMarkers(text) || hasMarkdownHeaders(text)) return null;
+  if (hasExplicitPageMarkers(text)) return null;
 
   const matches = [...text.matchAll(/^\s*排版指令[^\n]*/gim)];
   if (matches.length < 2) return null;
@@ -548,16 +548,18 @@ export function parseOutline(raw: string): OutlinePage[] {
   const chinese = parseChinesePageFormat(trimmed);
   if (chinese && chinese.length > 0) return chinese;
 
-  if (!hasExplicitPageMarkers(trimmed) && !hasMarkdownHeaders(trimmed)) {
+  if (!hasExplicitPageMarkers(trimmed)) {
     const layoutSlides = parseLayoutDirectiveSlides(trimmed);
     if (layoutSlides && layoutSlides.length >= 2) {
       return layoutSlides;
     }
-    if (looksLikeSingleSlideBrief(trimmed)) {
-      return [parseSingleSlideBrief(trimmed)];
+    if (!hasMarkdownHeaders(trimmed)) {
+      if (looksLikeSingleSlideBrief(trimmed)) {
+        return [parseSingleSlideBrief(trimmed)];
+      }
+      const freeform = parseFreeformText(trimmed);
+      if (freeform.length > 0) return freeform;
     }
-    const freeform = parseFreeformText(trimmed);
-    if (freeform.length > 0) return freeform;
   }
 
   const markdown = parseMarkdownFormat(trimmed);

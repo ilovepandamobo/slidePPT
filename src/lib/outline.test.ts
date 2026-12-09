@@ -230,6 +230,17 @@ describe("parseOutline layout directive brief (排版指令)", () => {
     assert.ok(pages[1].content.includes("PandaMobo"));
     assert.equal(hasExplicitPageMarkers(raw), false);
   });
+
+  it("leading # 文档标题不阻断两段排版指令分页", () => {
+    const raw = readFileSync(
+      new URL("./outline/fixtures/mengniu-two-slide-brief.txt", import.meta.url),
+      "utf8"
+    );
+    const pages = parseOutline(`# 蒙牛方案\n\n${raw}`);
+    assert.equal(pages.length, 2);
+    assert.ok(pages[0].content.includes("公域运营获取互动"));
+    assert.ok(pages[1].content.includes("PandaMobo"));
+  });
 });
 
 describe("parseOutline freeform", () => {
